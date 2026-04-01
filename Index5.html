@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>Табель учёта — 2026 (Google Sheets Sync)</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Roboto+Mono:wght@400;500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:       #0d0d0d;
+    --bg2:      #141414;
+    --bg3:      #1c1c1c;
+    --card:     #1a1a1a;
+    --border:   #2a2a2a;
+    --accent:   #f5a623;
+    --accent2:  #e8870f;
+    --green:    #27ae60;
+    --red:      #e74c3c;
+    --grey:     #7f8c8d;
+    --blue:     #3498db;
+    --text:     #f0f0f0;
+    --text2:    #a0a0a0;
+    --absent:   #3d1515;
+    --weekend:  #1a1a2a;
+    --worked:   #0d2d1a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ─── TOP BAR ─── */
+  .topbar {
+    background: var(--bg2);
+    border-bottom: 2px solid var(--accent);
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    gap: 12px;
+  }
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 0;
+  }
+  .logo {
+    font-family: 'Oswald', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 1px;
+    white-space: nowrap;
+  }
+  .logo span { color: var(--text2); font-weight: 400; font-size: 14px; }
+
+  .month-selector {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .month-btn {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--text2);
+    font-family: 'Oswald', sans-serif;
+    font-size: 12px;
+    padding: 4px 10px;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .month-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .month-btn.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #000;
+    font-weight: 600;
+  }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .save-indicator {
+    font-size: 11px;
+    color: var(--green);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+  .save-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* ─── MAIN ─── */
+  .main {
+    padding: 16px;
+    max-width: 100%;
+    padding-bottom: 100px;
+  }
+
+  /* ─── STATS ROW ─── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--accent);
+    padding: 12px 14px;
+    border-radius: 2px;
+  }
+  .stat-label {
+    font-size: 10px;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-family: 'Oswald', sans-serif;
+  }
+  .stat-value {
+    font-family: 'Roboto Mono', monospace;
+    font-size: 18px;
+    font-weight: 500;
+    color: var(--accent);
+    margin-top: 4px;
+  }
+  .stat-value.green { color: var(--green); }
+  .stat-value.red   { color: var(--red); }
+  .stat-value.blue  { color: var(--blue); }
+
+  /* ─── TABLE WRAPPER ─── */
+  .table-wrapper {
+    overflow-x: auto;
+    overflow-y: auto;
+    max-height: calc(100vh - 280px);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  table {
+    width: max-content;
+    min-width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  /* ─── HEADER ─── */
+  thead th {
+    background: var(--bg2);
+    color: var(--text2);
+    font-family: 'Oswald', sans-serif;
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 10px 6px;
+    border-right: 1px solid var(--border);
+    border-bottom: 2px solid var(--border);
+    white-space: nowrap;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    text-align: center;
+    min-width: 38px;
+  }
+  thead th:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 20;
+    min-width: 150px;
+    text-align: left;
+    padding-left: 14px;
+    background: #111;
+  }
+  thead th.col-summary {
+    background: #111;
+    color: var(--accent);
+    min-width: 110px;
+  }
+  .day-header { font-size: 12px; }
+  .day-header .weekday {
+    display: block;
+    font-size: 9px;
+    color: var(--grey);
+    margin-top: 2px;
+    font-family: 'Inter', sans-serif;
+    text-transform: lowercase;
+  }
+
+  /* ─── ROWS ─── */
+  tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+  }
+  tbody tr:hover { background: rgba(245,166,35,0.04); }
+
+  td {
+    border-right: 1px solid var(--border);
+    padding: 0;
+    text-align: center;
+    vertical-align: middle;
+  }
+  td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 5;
+    background: var(--bg2);
+    border-right: 2px solid var(--accent);
+    padding: 0 14px;
+    text-align: left;
+  }
+  tbody tr:hover td:first-child { background: #1e1e1e; }
+
+  .worker-name {
+    font-family: 'Inter', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+  }
+  .worker-num {
+    color: var(--accent);
+    font-family: 'Roboto Mono', monospace;
+    font-size: 11px;
+    font-weight: 500;
+    min-width: 18px;
+  }
+
+  /* ─── DAY CELLS ─── */
+  .day-cell input {
+    width: 36px;
+    height: 38px;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-family: 'Roboto Mono', monospace;
+    font-size: 12px;
+    text-align: center;
+    cursor: pointer;
+    outline: none;
+    padding: 0;
+    caret-color: var(--accent);
+    text-transform: uppercase;
+  }
+  .day-cell input:focus {
+    background: rgba(245,166,35,0.08);
+    box-shadow: inset 0 0 0 1px var(--accent);
+  }
+
+  /* day state colours */
+  .day-cell.state-n { background: var(--absent); }
+  .day-cell.state-n input { color: var(--red); font-weight: 600; }
+  .day-cell.state-v { background: var(--weekend); }
+  .day-cell.state-v input { color: var(--grey); }
+  .day-cell.state-num { background: var(--worked); }
+  .day-cell.state-num input { color: #4cd964; }
+
+  /* ─── SUMMARY CELLS ─── */
+  .sum-cell {
+    padding: 0 10px;
+    height: 40px;
+    font-family: 'Roboto Mono', monospace;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .sum-hours { color: var(--blue); }
+  .sum-weekend { color: var(--grey); }
+  .sum-absent  { color: var(--red); }
+  .sum-rate input,
+  .sum-accrued,
+  .sum-advance input,
+  .sum-deduction input,
+  .sum-pay {
+    font-family: 'Roboto Mono', monospace;
+    font-size: 12px;
+  }
+  .sum-pay { color: var(--green); font-size: 14px; font-weight: 700; }
+
+  .editable-cell {
+    position: relative;
+    height: 40px;
+    padding: 0 8px;
+  }
+  .editable-cell input {
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    border: none;
+    color: var(--accent);
+    font-family: 'Roboto Mono', monospace;
+    font-size: 12px;
+    text-align: right;
+    outline: none;
+    caret-color: var(--accent);
+  }
+  .editable-cell input:focus {
+    background: rgba(245,166,35,0.06);
+  }
+  .tg-label {
+    position: absolute;
+    right: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 9px;
+    color: var(--text2);
+    pointer-events: none;
+  }
+  .sum-accrued, .sum-pay {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    padding: 0 8px;
+    height: 40px;
+  }
+
+  /* ─── TOTAL ROW ─── */
+  tr.total-row td {
+    background: #111 !important;
+    border-bottom: none;
+    font-family: 'Oswald', sans-serif;
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--accent);
+    height: 44px;
+    border-top: 2px solid var(--accent);
+  }
+  tr.total-row td:first-child {
+    background: #0d0d0d !important;
+    color: var(--accent);
+    font-size: 14px;
+    letter-spacing: 1px;
+  }
+
+  /* ─── LEGEND ─── */
+  .legend {
+    display: flex;
+    gap: 16px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--text2);
+  }
+  .legend-badge {
+    width: 28px; height: 22px;
+    border-radius: 2px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Roboto Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .lb-num { background: var(--worked); color: #4cd964; }
+  .lb-v   { background: var(--weekend); color: var(--grey); }
+  .lb-n   { background: var(--absent); color: var(--red); }
+
+  /* ─── BOTTOM BAR ─── */
+  .bottom-bar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: var(--bg2);
+    border-top: 1px solid var(--border);
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    z-index: 50;
+  }
+  .btn {
+    font-family: 'Oswald', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    padding: 8px 18px;
+    border: none;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+  }
+  .btn-primary:hover { background: var(--accent2); }
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text2);
+  }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-red {
+    background: transparent;
+    border: 1px solid var(--red);
+    color: var(--red);
+  }
+  .btn-red:hover { background: var(--red); color: #fff; }
+  .btn-green {
+    background: var(--green);
+    color: #fff;
+  }
+  .btn-green:hover { background: #219a52; }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  /* ─── MODAL ─── */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 200;
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+    backdrop-filter: blur(4px);
+  }
+  .modal-overlay.hidden { display: none; }
+  .modal {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--accent);
+    width: 100%;
+    max-width: 500px;
+    border-radius: 2px;
+    padding: 24px;
+    animation: slideUp 0.25s ease;
+  }
+  @keyframes slideUp {
+    from { transform: translateY(20px); opacity: 0; }
+    to   { transform: translateY(0);    opacity: 1; }
+  }
+  .modal h3 {
+    font-family: 'Oswald', sans-serif;
+    font-size: 18px;
+    color: var(--accent);
+    margin-bottom: 18px;
+    letter-spacing: 1px;
+  }
+  .form-group {
+    margin-bottom: 14px;
+  }
+  .form-label {
+    font-size: 11px;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 6px;
+    display: block;
+    font-family: 'Oswald', sans-serif;
+  }
+  .form-input, .form-select {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Roboto Mono', monospace;
+    font-size: 14px;
+    padding: 10px 12px;
+    border-radius: 2px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .form-input:focus, .form-select:focus { border-color: var(--accent); }
+  .form-hint {
+    font-size: 11px;
+    color: var(--text2);
+    margin-top: 6px;
+    line-height: 1.4;
+  }
+  .modal-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+    justify-content: flex-end;
+  }
+
+  /* ─── TOAST ─── */
+  .toast {
+    position: fixed;
+    bottom: 80px; right: 20px;
+    background: var(--bg3);
+    border: 1px solid var(--green);
+    border-left: 4px solid var(--green);
+    color: var(--text);
+    padding: 12px 16px;
+    border-radius: 2px;
+    font-size: 13px;
+    z-index: 300;
+    transform: translateX(120%);
+    transition: transform 0.3s ease;
+    max-width: 300px;
+  }
+  .toast.show { transform: translateX(0); }
+  .toast.error { border-color: var(--red); border-left-color: var(--red); }
+
+  /* ─── SYNC STATUS ─── */
+  .sync-status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--text2);
+    margin-left: 10px;
+  }
+  .sync-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--grey);
+  }
+  .sync-dot.synced { background: var(--green); }
+  .sync-dot.syncing { 
+    background: var(--accent);
+    animation: pulse 1s infinite;
+  }
+  .sync-dot.error { background: var(--red); }
+
+  /* ─── MOBILE TWEAKS ─── */
+  @media (max-width: 600px) {
+    .logo span { display: none; }
+    .month-selector { display: none; }
+    .stats-row { grid-template-columns: 1fr 1fr; }
+    .topbar { height: 50px; }
+    .main { padding: 10px; }
+    .table-wrapper { max-height: calc(100vh - 250px); }
+    .sync-status span { display: none; }
+  }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+  .month-nav-mobile {
+    display: none;
+    align-items: center;
+    gap: 8px;
+  }
+  .month-nav-mobile select {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--accent);
+    font-family: 'Oswald', sans-serif;
+    font-size: 14px;
+    padding: 4px 8px;
+    border-radius: 2px;
+    outline: none;
+  }
+  @media (max-width: 600px) {
+    .month-nav-mobile { display: flex; }
+  }
+
+  /* Loading overlay */
+  .loading-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.8);
+    z-index: 400;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .loading-overlay.show { display: flex; }
+  .spinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+  .loading-text {
+    color: var(--text2);
+    font-family: 'Oswald', sans-serif;
+    letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+
+<!-- LOADING OVERLAY -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner"></div>
+  <div class="loading-text" id="loadingText">Синхронизация...</div>
+</div>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="logo">ТАБЕЛЬ <span>2026</span></div>
+    <div class="month-selector" id="monthSelector"></div>
+    <div class="month-nav-mobile">
+      <select id="monthSelectMobile"></select>
+    </div>
+    <div class="sync-status" id="syncStatus">
+      <div class="sync-dot" id="syncDot"></div>
+      <span id="syncText">Не подключено</span>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="save-indicator">
+      <div class="save-dot"></div>
+      <span>Авто-сохранение</span>
+    </div>
+    <button class="btn btn-ghost" onclick="openSettingsModal()" title="Настройки Google Sheets">⚙️</button>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+  <div class="stats-row" id="statsRow"></div>
+  <div class="table-wrapper">
+    <table id="mainTable">
+      <thead id="tableHead"></thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+  <div class="legend">
+    <span style="font-size:11px;color:var(--text2);font-family:'Oswald',sans-serif;letter-spacing:1px;">ОБОЗНАЧЕНИЯ:</span>
+    <div class="legend-item"><div class="legend-badge lb-num">8</div> Отработал (часы)</div>
+    <div class="legend-item"><div class="legend-badge lb-v">В</div> Выходной</div>
+    <div class="legend-item"><div class="legend-badge lb-n">Н</div> Не был (прогул)</div>
+  </div>
+</div>
+
+<!-- BOTTOM BAR -->
+<div class="bottom-bar">
+  <div style="display:flex;gap:8px;">
+    <button class="btn btn-ghost" onclick="openWorkersModal()">👥 Работники</button>
+    <button class="btn btn-ghost" onclick="exportCSV()">📥 CSV</button>
+    <button class="btn btn-green" onclick="syncToGoogle()" id="btnSyncTo">⬆️ В Google</button>
+    <button class="btn btn-ghost" onclick="syncFromGoogle()" id="btnSyncFrom">⬇️ Из Google</button>
+  </div>
+  <div style="display:flex;gap:8px;">
+    <button class="btn btn-red" onclick="clearMonth()">🗑 Очистить</button>
+    <button class="btn btn-primary" onclick="saveData()">💾 Локально</button>
+  </div>
+</div>
+
+<!-- WORKERS MODAL -->
+<div class="modal-overlay hidden" id="workersModal">
+  <div class="modal">
+    <h3>👥 СПИСОК РАБОТНИКОВ</h3>
+    <div id="workersList"></div>
+    <div style="margin-top:14px;">
+      <button class="btn btn-ghost" onclick="addWorkerField()" style="width:100%;margin-bottom:10px;">+ Добавить работника</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeWorkersModal()">Отмена</button>
+      <button class="btn btn-primary" onclick="saveWorkers()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-overlay hidden" id="settingsModal">
+  <div class="modal">
+    <h3>⚙️ НАСТРОЙКИ GOOGLE SHEETS</h3>
+    
+    <div class="form-group">
+      <label class="form-label">URL Web App (Google Apps Script)</label>
+      <input type="text" class="form-input" id="webAppUrl" placeholder="https://script.google.com/macros/s/.../exec"/>
+      <div class="form-hint">
+        1. Откройте <a href="https://script.google.com" target="_blank" style="color:var(--accent)">script.google.com</a><br>
+        2. Создайте новый проект и вставьте код (Code.gs)<br>
+        3. Разверните как веб-приложение (Deploy → New deployment)<br>
+        4. Скопируйте URL и вставьте сюда
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">ID Google Таблицы (опционально)</label>
+      <input type="text" class="form-input" id="spreadsheetId" placeholder="1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms"/>
+      <div class="form-hint">Если оставить пустым, создастся новая таблица</div>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeSettingsModal()">Отмена</button>
+      <button class="btn btn-primary" onclick="saveSettings()">Сохранить</button>
+      <button class="btn btn-green" onclick="testConnection()">Тест</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ─────────────────────────────────────────────────────────
+//  CONFIG & DATA
+// ─────────────────────────────────────────────────────────
+const MONTHS = [
+  "Январь","Февраль","Март","Апрель","Май","Июнь",
+  "Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"
+];
+const WEEKDAYS = ["Вс","Пн","Вт","Ср","Чт","Пт","Сб"];
+
+let currentMonth = new Date().getMonth();
+let webAppUrl = '';
+let spreadsheetId = '';
+
+// Settings
+function loadSettings() {
+  webAppUrl = localStorage.getItem('webAppUrl') || '';
+  spreadsheetId = localStorage.getItem('spreadsheetId') || '';
+  document.getElementById('webAppUrl').value = webAppUrl;
+  document.getElementById('spreadsheetId').value = spreadsheetId;
+  updateSyncStatus();
+}
+
+function saveSettings() {
+  webAppUrl = document.getElementById('webAppUrl').value.trim();
+  spreadsheetId = document.getElementById('spreadsheetId').value.trim();
+  localStorage.setItem('webAppUrl', webAppUrl);
+  localStorage.setItem('spreadsheetId', spreadsheetId);
+  showToast('✅ Настройки сохранены!');
+  updateSyncStatus();
+  closeSettingsModal();
+}
+
+function updateSyncStatus() {
+  const dot = document.getElementById('syncDot');
+  const text = document.getElementById('syncText');
+  if (!webAppUrl) {
+    dot.className = 'sync-dot';
+    text.textContent = 'Не подключено';
+  } else {
+    dot.className = 'sync-dot synced';
+    text.textContent = 'Готово к синхронизации';
+  }
+}
+
+function openSettingsModal() {
+  document.getElementById('settingsModal').classList.remove('hidden');
+}
+
+function closeSettingsModal() {
+  document.getElementById('settingsModal').classList.add('hidden');
+}
+
+async function testConnection() {
+  const url = document.getElementById('webAppUrl').value.trim();
+  if (!url) {
+    showToast('❌ Введите URL Web App', true);
+    return;
+  }
+  
+  showLoading('Проверка подключения...');
+  try {
+    const response = await fetch(url + '?action=test', {
+      method: 'GET',
+      mode: 'cors'
+    });
+    const data = await response.json();
+    hideLoading();
+    if (data.success) {
+      showToast('✅ Подключение успешно! Версия: ' + (data.version || '1.0'));
+    } else {
+      showToast('❌ Ошибка: ' + (data.error || 'Неизвестная ошибка'), true);
+    }
+  } catch (e) {
+    hideLoading();
+    showToast('❌ Ошибка соединения: ' + e.message, true);
+  }
+}
+
+// ─── Date Utils ─────────────────────────────────────────
+function getDaysInMonth(m) {
+  return new Date(2026, m + 1, 0).getDate();
+}
+function getWeekday(m, d) {
+  return new Date(2026, m, d).getDay();
+}
+
+// ─── Storage ───────────────────────────────────────────
+function loadWorkers() {
+  const saved = localStorage.getItem('workers');
+  if (saved) return JSON.parse(saved);
+  return [
+    "Работник 1","Работник 2","Работник 3","Работник 4","Работник 5",
+    "Работник 6","Работник 7","Работник 8","Работник 9","Работник 10"
+  ];
+}
+function loadMonthData(m) {
+  const key = `tabel_2026_${m}`;
+  const saved = localStorage.getItem(key);
+  if (saved) return JSON.parse(saved);
+  const workers = loadWorkers();
+  const days = getDaysInMonth(m);
+  const data = {};
+  workers.forEach(w => {
+    data[w] = {
+      days: Array(days).fill(''),
+      rate: 0,
+      advance: 0,
+      deduction: 0
+    };
+  });
+  return data;
+}
+function saveMonthData(m, data) {
+  localStorage.setItem(`tabel_2026_${m}`, JSON.stringify(data));
+}
+function saveWorkersToStorage(workers) {
+  localStorage.setItem('workers', JSON.stringify(workers));
+}
+
+let workers = loadWorkers();
+let monthData = loadMonthData(currentMonth);
+
+// ─── Loading Overlay ───────────────────────────────────
+function showLoading(text) {
+  document.getElementById('loadingText').textContent = text || 'Загрузка...';
+  document.getElementById('loadingOverlay').classList.add('show');
+}
+
+function hideLoading() {
+  document.getElementById('loadingOverlay').classList.remove('show');
+}
+
+// ─── GOOGLE SHEETS SYNC ────────────────────────────────
+async function syncToGoogle() {
+  if (!webAppUrl) {
+    showToast('❌ Сначала настройте URL веб-приложения (⚙️)', true);
+    openSettingsModal();
+    return;
+  }
+
+  showLoading('Отправка данных в Google Sheets...');
+  
+  // Подготовка данных
+  const days = getDaysInMonth(currentMonth);
+  const payload = {
+    action: 'save',
+    spreadsheetId: spreadsheetId,
+    month: MONTHS[currentMonth],
+    monthIndex: currentMonth,
+    year: 2026,
+    workers: workers,
+    data: []
+  };
+
+  workers.forEach((worker, idx) => {
+    const wData = monthData[worker] || { days: [], rate: 0, advance: 0, deduction: 0 };
+    let totalHours = 0, totalWeekend = 0, totalAbsent = 0;
+    
+    const dayValues = (wData.days || []).map(v => {
+      const val = (v || '').trim().toUpperCase();
+      if (val === 'В') totalWeekend++;
+      else if (val === 'Н') totalAbsent++;
+      else if (val !== '' && !isNaN(parseFloat(val))) totalHours += parseFloat(val);
+      return val;
+    });
+
+    // Дополняем массив до 31 дня (для универсальности)
+    while (dayValues.length < 31) dayValues.push('');
+    
+    const rate = parseFloat(wData.rate) || 0;
+    const accrued = totalHours * rate;
+    const advance = parseFloat(wData.advance) || 0;
+    const deduction = parseFloat(wData.deduction) || 0;
+    const pay = accrued - advance - deduction;
+
+    payload.data.push({
+      index: idx + 1,
+      name: worker,
+      days: dayValues,
+      totalHours: totalHours,
+      totalWeekend: totalWeekend,
+      totalAbsent: totalAbsent,
+      rate: rate,
+      accrued: accrued,
+      advance: advance,
+      deduction: deduction,
+      pay: pay
+    });
+  });
+
+  try {
+    const response = await fetch(webAppUrl, {
+      method: 'POST',
+      mode: 'cors',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload)
+    });
+
+    const result = await response.json();
+    hideLoading();
+
+    if (result.success) {
+      if (result.spreadsheetId && !spreadsheetId) {
+        spreadsheetId = result.spreadsheetId;
+        localStorage.setItem('spreadsheetId', spreadsheetId);
+        document.getElementById('spreadsheetId').value = spreadsheetId;
+      }
+      if (result.sheetUrl) {
+        showToast(`✅ Сохранено! <a href="${result.sheetUrl}" target="_blank" style="color:#4cd964">Открыть таблицу</a>`);
+      } else {
+        showToast('✅ Данные успешно сохранены в Google Sheets!');
+      }
+      
+      // Обновляем статус
+      document.getElementById('syncDot').className = 'sync-dot synced';
+    } else {
+      showToast('❌ Ошибка: ' + (result.error || 'Неизвестная ошибка'), true);
+    }
+  } catch (error) {
+    hideLoading();
+    showToast('❌ Ошибка сети: ' + error.message, true);
+    console.error('Sync error:', error);
+  }
+}
+
+async function syncFromGoogle() {
+  if (!webAppUrl) {
+    showToast('❌ Сначала настройте URL веб-приложения (⚙️)', true);
+    openSettingsModal();
+    return;
+  }
+
+  showLoading('Загрузка данных из Google Sheets...');
+
+  try {
+    const url = new URL(webAppUrl);
+    url.searchParams.append('action', 'load');
+    url.searchParams.append('month', MONTHS[currentMonth]);
+    url.searchParams.append('year', '2026');
+    if (spreadsheetId) {
+      url.searchParams.append('spreadsheetId', spreadsheetId);
+    }
+
+    const response = await fetch(url.toString(), {
+      method: 'GET',
+      mode: 'cors'
+    });
+
+    const result = await response.json();
+    hideLoading();
+
+    if (result.success && result.data) {
+      // Обновляем локальные данные
+      const days = getDaysInMonth(currentMonth);
+      
+      if (result.workers) {
+        // Проверяем, изменился ли список работников
+        const newWorkers = result.workers;
+        if (JSON.stringify(newWorkers) !== JSON.stringify(workers)) {
+          workers = newWorkers;
+          saveWorkersToStorage(workers);
+        }
+      }
+
+      // Загружаем данные по работникам
+      result.data.forEach(row => {
+        if (row.name && monthData[row.name]) {
+          // Обрезаем или дополняем массив дней до нужного размера
+          let daysData = row.days || [];
+          if (daysData.length > days) daysData = daysData.slice(0, days);
+          while (daysData.length < days) daysData.push('');
+          
+          monthData[row.name] = {
+            days: daysData,
+            rate: parseFloat(row.rate) || 0,
+            advance: parseFloat(row.advance) || 0,
+            deduction: parseFloat(row.deduction) || 0
+          };
+        }
+      });
+
+      saveMonthData(currentMonth, monthData);
+      buildTable();
+      showToast('✅ Данные загружены из Google Sheets!');
+      
+      if (result.spreadsheetUrl) {
+        setTimeout(() => {
+          showToast(`📎 <a href="${result.spreadsheetUrl}" target="_blank" style="color:var(--accent)">Открыть таблицу</a>`);
+        }, 1500);
+      }
+    } else if (result.error === 'Sheet not found') {
+      showToast('ℹ️ Лист для этого месяца не найден. Сначала сохраните данные (⬆️).', true);
+    } else {
+      showToast('❌ ' + (result.error || 'Ошибка загрузки'), true);
+    }
+  } catch (error) {
+    hideLoading();
+    showToast('❌ Ошибка сети: ' + error.message, true);
+    console.error('Load error:', error);
+  }
+}
+
+// ─────────────────────────────────────────────────────────
+//  RENDER
+// ─────────────────────────────────────────────────────────
+function buildMonthSelector() {
+  const sel = document.getElementById('monthSelector');
+  const selMob = document.getElementById('monthSelectMobile');
+  sel.innerHTML = '';
+  selMob.innerHTML = '';
+  MONTHS.forEach((name, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'month-btn' + (i === currentMonth ? ' active' : '');
+    btn.textContent = name.substring(0,3).toUpperCase();
+    btn.onclick = () => switchMonth(i);
+    sel.appendChild(btn);
+
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = name;
+    if (i === currentMonth) opt.selected = true;
+    selMob.appendChild(opt);
+  });
+  selMob.onchange = e => switchMonth(parseInt(e.target.value));
+}
+
+function buildTable() {
+  const days = getDaysInMonth(currentMonth);
+  const head = document.getElementById('tableHead');
+  const body = document.getElementById('tableBody');
+  head.innerHTML = '';
+  body.innerHTML = '';
+
+  // ── HEAD ──
+  const tr = document.createElement('tr');
+  const thName = document.createElement('th');
+  thName.textContent = 'ФИО';
+  thName.style.textAlign = 'left';
+  tr.appendChild(thName);
+
+  for (let d = 1; d <= days; d++) {
+    const wd = getWeekday(currentMonth, d);
+    const th = document.createElement('th');
+    th.className = 'day-header';
+    const isWeekend = (wd === 0 || wd === 6);
+    if (isWeekend) th.style.color = '#e67e22';
+    th.innerHTML = `${d}<span class="weekday">${WEEKDAYS[wd]}</span>`;
+    tr.appendChild(th);
+  }
+
+  const summaryHeaders = [
+    {label:'Итого\nчасов', cls:'col-summary'},
+    {label:'Выход.', cls:'col-summary'},
+    {label:'Прогул', cls:'col-summary'},
+    {label:'Ставка\nтг/ч', cls:'col-summary'},
+    {label:'Начислено\nтенге', cls:'col-summary'},
+    {label:'Аванс\nтенге', cls:'col-summary'},
+    {label:'Удержания\nтенге', cls:'col-summary'},
+    {label:'К выплате\nтенге', cls:'col-summary'},
+  ];
+  summaryHeaders.forEach(s => {
+    const th = document.createElement('th');
+    th.className = s.cls;
+    th.innerHTML = s.label.replace('\n','<br/>');
+    tr.appendChild(th);
+  });
+  head.appendChild(tr);
+
+  // ── BODY ──
+  workers.forEach((worker, wIdx) => {
+    const wData = monthData[worker] || {
+      days: Array(days).fill(''),
+      rate: 0, advance: 0, deduction: 0
+    };
+    while (wData.days.length < days) wData.days.push('');
+
+    const row = document.createElement('tr');
+
+    // Name cell
+    const tdName = document.createElement('td');
+    tdName.innerHTML = `<div class="worker-name">
+      <span class="worker-num">${String(wIdx+1).padStart(2,'0')}</span>
+      ${worker}
+    </div>`;
+    row.appendChild(tdName);
+
+    // Day cells
+    for (let d = 0; d < days; d++) {
+      const td = document.createElement('td');
+      td.className = 'day-cell';
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.maxLength = 3;
+      inp.value = wData.days[d];
+      inp.dataset.worker = worker;
+      inp.dataset.day = d;
+
+      applyCellState(td, inp.value);
+
+      inp.addEventListener('input', function() {
+        this.value = this.value.toUpperCase();
+        wData.days[parseInt(this.dataset.day)] = this.value;
+        applyCellState(this.parentElement, this.value);
+        recalcRow(worker, row, days, wData);
+        updateStats();
+        autoSave();
+      });
+      inp.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' || e.key === 'Tab') {
+          e.preventDefault();
+          const nextInput = document.querySelector(
+            `input[data-worker="${this.dataset.worker}"][data-day="${parseInt(this.dataset.day)+1}"]`
+          );
+          if (nextInput) nextInput.focus();
+        }
+      });
+
+      td.appendChild(inp);
+      row.appendChild(td);
+    }
+
+    // Summary cells
+    const tdHours = document.createElement('td');
+    tdHours.className = 'sum-cell sum-hours';
+    tdHours.id = `hours_${worker}`;
+    row.appendChild(tdHours);
+
+    const tdWeekend = document.createElement('td');
+    tdWeekend.className = 'sum-cell sum-weekend';
+    tdWeekend.id = `weekend_${worker}`;
+    row.appendChild(tdWeekend);
+
+    const tdAbsent = document.createElement('td');
+    tdAbsent.className = 'sum-cell sum-absent';
+    tdAbsent.id = `absent_${worker}`;
+    row.appendChild(tdAbsent);
+
+    // Rate
+    const tdRate = document.createElement('td');
+    tdRate.className = 'editable-cell';
+    const inpRate = document.createElement('input');
+    inpRate.type = 'number';
+    inpRate.min = '0';
+    inpRate.placeholder = '0';
+    inpRate.value = wData.rate || '';
+    inpRate.style.color = 'var(--accent)';
+    inpRate.dataset.worker = worker;
+    inpRate.id = `rate_${worker}`;
+    inpRate.addEventListener('input', function() {
+      wData.rate = parseFloat(this.value) || 0;
+      recalcRow(worker, row, days, wData);
+      updateStats();
+      autoSave();
+    });
+    const tgR = document.createElement('span');
+    tgR.className = 'tg-label';
+    tgR.textContent = '₸';
+    tdRate.appendChild(inpRate);
+    tdRate.appendChild(tgR);
+    row.appendChild(tdRate);
+
+    // Accrued
+    const tdAccr = document.createElement('td');
+    tdAccr.className = 'sum-accrued';
+    tdAccr.id = `accr_${worker}`;
+    row.appendChild(tdAccr);
+
+    // Advance
+    const tdAdv = document.createElement('td');
+    tdAdv.className = 'editable-cell';
+    const inpAdv = document.createElement('input');
+    inpAdv.type = 'number';
+    inpAdv.min = '0';
+    inpAdv.placeholder = '0';
+    inpAdv.value = wData.advance || '';
+    inpAdv.style.color = '#e67e22';
+    inpAdv.dataset.worker = worker;
+    inpAdv.id = `adv_${worker}`;
+    inpAdv.addEventListener('input', function() {
+      wData.advance = parseFloat(this.value) || 0;
+      recalcRow(worker, row, days, wData);
+      updateStats();
+      autoSave();
+    });
+    const tgA = document.createElement('span');
+    tgA.className = 'tg-label';
+    tgA.textContent = '₸';
+    tdAdv.appendChild(inpAdv);
+    tdAdv.appendChild(tgA);
+    row.appendChild(tdAdv);
+
+    // Deduction
+    const tdDed = document.createElement('td');
+    tdDed.className = 'editable-cell';
+    const inpDed = document.createElement('input');
+    inpDed.type = 'number';
+    inpDed.min = '0';
+    inpDed.placeholder = '0';
+    inpDed.value = wData.deduction || '';
+    inpDed.style.color = 'var(--red)';
+    inpDed.dataset.worker = worker;
+    inpDed.id = `ded_${worker}`;
+    inpDed.addEventListener('input', function() {
+      wData.deduction = parseFloat(this.value) || 0;
+      recalcRow(worker, row, days, wData);
+      updateStats();
+      autoSave();
+    });
+    const tgD = document.createElement('span');
+    tgD.className = 'tg-label';
+    tgD.textContent = '₸';
+    tdDed.appendChild(inpDed);
+    tdDed.appendChild(tgD);
+    row.appendChild(tdDed);
+
+    // Pay
+    const tdPay = document.createElement('td');
+    tdPay.className = 'sum-cell sum-pay';
+    tdPay.id = `pay_${worker}`;
+    row.appendChild(tdPay);
+
+    body.appendChild(row);
+    recalcRow(worker, row, days, wData);
+  });
+
+  // TOTAL ROW
+  const totalRow = document.createElement('tr');
+  totalRow.className = 'total-row';
+  const tdTName = document.createElement('td');
+  tdTName.textContent = 'ИТОГО';
+  totalRow.appendChild(tdTName);
+
+  for (let d = 0; d < days; d++) {
+    const td = document.createElement('td');
+    td.textContent = '';
+    totalRow.appendChild(td);
+  }
+
+  ['tot_hours','tot_weekend','tot_absent','tot_rate','tot_accr','tot_adv','tot_ded','tot_pay'].forEach(id => {
+    const td = document.createElement('td');
+    td.className = 'sum-cell';
+    td.id = id;
+    totalRow.appendChild(td);
+  });
+  body.appendChild(totalRow);
+
+  updateStats();
+}
+
+function applyCellState(td, val) {
+  td.classList.remove('state-n','state-v','state-num');
+  const v = val.trim().toUpperCase();
+  if (v === 'Н') td.classList.add('state-n');
+  else if (v === 'В') td.classList.add('state-v');
+  else if (v !== '' && !isNaN(parseFloat(v))) td.classList.add('state-num');
+}
+
+function recalcRow(worker, row, days, wData) {
+  let totalHours = 0, totalWeekend = 0, totalAbsent = 0;
+  for (let d = 0; d < days; d++) {
+    const v = (wData.days[d] || '').trim().toUpperCase();
+    if (v === 'В') totalWeekend++;
+    else if (v === 'Н') totalAbsent++;
+    else if (v !== '' && !isNaN(parseFloat(v))) totalHours += parseFloat(v);
+  }
+  const rate      = parseFloat(wData.rate) || 0;
+  const accrued   = totalHours * rate;
+  const advance   = parseFloat(wData.advance) || 0;
+  const deduction = parseFloat(wData.deduction) || 0;
+  const pay       = accrued - advance - deduction;
+
+  const el = id => document.getElementById(`${id}_${worker}`);
+  if (el('hours'))   el('hours').textContent   = totalHours + ' ч';
+  if (el('weekend')) el('weekend').textContent = totalWeekend + ' д';
+  if (el('absent'))  el('absent').textContent  = totalAbsent + ' д';
+  if (el('accr'))    el('accr').innerHTML      = `<span>${fmt(accrued)}</span><span style="font-size:10px;color:var(--text2)">₸</span>`;
+  if (el('pay')) {
+    el('pay').style.color = pay < 0 ? 'var(--red)' : 'var(--green)';
+    el('pay').innerHTML = `${fmt(pay)} <span style="font-size:10px;opacity:0.6">₸</span>`;
+  }
+}
+
+function updateStats() {
+  const days = getDaysInMonth(currentMonth);
+  let totHours=0, totWeekend=0, totAbsent=0, totAccr=0, totAdv=0, totDed=0, totPay=0;
+
+  workers.forEach(worker => {
+    const wData = monthData[worker] || { days: [], rate:0, advance:0, deduction:0 };
+    let h=0,we=0,ab=0;
+    (wData.days||[]).forEach(v => {
+      const val = (v||'').trim().toUpperCase();
+      if (val==='В') we++;
+      else if (val==='Н') ab++;
+      else if (val!==''&&!isNaN(parseFloat(val))) h+=parseFloat(val);
+    });
+    const rate = parseFloat(wData.rate)||0;
+    const accr = h*rate;
+    const adv  = parseFloat(wData.advance)||0;
+    const ded  = parseFloat(wData.deduction)||0;
+    totHours  += h;
+    totWeekend+= we;
+    totAbsent += ab;
+    totAccr   += accr;
+    totAdv    += adv;
+    totDed    += ded;
+    totPay    += (accr-adv-ded);
+  });
+
+  const setTot = (id, val) => { const el = document.getElementById(id); if(el) el.textContent = val; };
+  setTot('tot_hours',   totHours + ' ч');
+  setTot('tot_weekend', totWeekend + ' д');
+  setTot('tot_absent',  totAbsent + ' д');
+  setTot('tot_rate',    '—');
+  setTot('tot_accr',    fmt(totAccr) + ' ₸');
+  setTot('tot_adv',     fmt(totAdv)  + ' ₸');
+  setTot('tot_ded',     fmt(totDed)  + ' ₸');
+  setTot('tot_pay',     fmt(totPay)  + ' ₸');
+
+  document.getElementById('statsRow').innerHTML = `
+    <div class="stat-card">
+      <div class="stat-label">Всего часов</div>
+      <div class="stat-value blue">${totHours}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Начислено</div>
+      <div class="stat-value">${fmt(totAccr)} ₸</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Авансы</div>
+      <div class="stat-value" style="color:#e67e22">${fmt(totAdv)} ₸</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Прогулы</div>
+      <div class="stat-value red">${totAbsent} д</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">К выплате</div>
+      <div class="stat-value green">${fmt(totPay)} ₸</div>
+    </div>
+  `;
+}
+
+function fmt(n) {
+  return Math.round(n).toLocaleString('ru-RU');
+}
+
+// ─────────────────────────────────────────────────────────
+//  ACTIONS
+// ─────────────────────────────────────────────────────────
+function switchMonth(m) {
+  saveMonthData(currentMonth, monthData);
+  currentMonth = m;
+  monthData = loadMonthData(m);
+  buildMonthSelector();
+  buildTable();
+}
+
+let saveTimer;
+function autoSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    saveMonthData(currentMonth, monthData);
+  }, 800);
+}
+
+function saveData() {
+  saveMonthData(currentMonth, monthData);
+  showToast('✅ Данные сохранены локально!');
+}
+
+function clearMonth() {
+  if (!confirm(`Очистить все данные за ${MONTHS[currentMonth]}?`)) return;
+  const days = getDaysInMonth(currentMonth);
+  workers.forEach(w => {
+    monthData[w] = { days: Array(days).fill(''), rate: 0, advance: 0, deduction: 0 };
+  });
+  saveMonthData(currentMonth, monthData);
+  buildTable();
+  showToast('🗑 Месяц очищен', true);
+}
+
+function exportCSV() {
+  const days = getDaysInMonth(currentMonth);
+  const headers = ['ФИО'];
+  for (let d = 1; d <= days; d++) headers.push(d);
+  headers.push('Итого ч','Выход.','Прогул','Ставка тг/ч','Начислено','Аванс','Удержания','К выплате');
+
+  const rows = [headers.join(';')];
+  workers.forEach(w => {
+    const wData = monthData[w] || { days: [], rate:0, advance:0, deduction:0 };
+    let h=0,we=0,ab=0;
+    const dayCells = (wData.days||[]).map(v => {
+      const val = (v||'').trim().toUpperCase();
+      if (val==='В') we++;
+      else if (val==='Н') ab++;
+      else if (val!==''&&!isNaN(parseFloat(val))) h+=parseFloat(val);
+      return val;
+    });
+    const rate = parseFloat(wData.rate)||0;
+    const accr = h*rate;
+    const adv  = parseFloat(wData.advance)||0;
+    const ded  = parseFloat(wData.deduction)||0;
+    rows.push([w,...dayCells,h,we,ab,rate,accr,adv,ded,accr-adv-ded].join(';'));
+  });
+
+  const blob = new Blob(['\uFEFF'+rows.join('\n')], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Табель_${MONTHS[currentMonth]}_2026.csv`;
+  a.click();
+  showToast('📥 CSV экспортирован!');
+}
+
+// ─── Workers Modal ─────────────────────────────────────
+function openWorkersModal() {
+  const list = document.getElementById('workersList');
+  list.innerHTML = '';
+  workers.forEach((w, i) => {
+    list.innerHTML += `
+      <div class="form-group" style="display:flex;gap:8px;align-items:center;">
+        <span style="color:var(--accent);font-family:'Roboto Mono',monospace;font-size:12px;min-width:24px;">${String(i+1).padStart(2,'0')}</span>
+        <input class="form-input worker-name-inp" data-index="${i}" value="${w}" placeholder="Имя работника" style="flex:1;"/>
+      </div>`;
+  });
+  document.getElementById('workersModal').classList.remove('hidden');
+}
+
+function addWorkerField() {
+  const list = document.getElementById('workersList');
+  const idx = list.querySelectorAll('.worker-name-inp').length;
+  const div = document.createElement('div');
+  div.className = 'form-group';
+  div.style.cssText = 'display:flex;gap:8px;align-items:center;';
+  div.innerHTML = `
+    <span style="color:var(--accent);font-family:'Roboto Mono',monospace;font-size:12px;min-width:24px;">${String(idx+1).padStart(2,'0')}</span>
+    <input class="form-input worker-name-inp" data-index="${idx}" value="" placeholder="Имя работника" style="flex:1;"/>`;
+  list.appendChild(div);
+}
+
+function saveWorkers() {
+  const inputs = document.querySelectorAll('.worker-name-inp');
+  const newWorkers = [];
+  inputs.forEach(inp => {
+    const v = inp.value.trim();
+    if (v) newWorkers.push(v);
+  });
+  if (newWorkers.length === 0) { showToast('❌ Добавьте хотя бы одного работника', true); return; }
+  workers = newWorkers;
+  saveWorkersToStorage(workers);
+  const days = getDaysInMonth(currentMonth);
+  workers.forEach(w => {
+    if (!monthData[w]) {
+      monthData[w] = { days: Array(days).fill(''), rate: 0, advance: 0, deduction: 0 };
+    }
+  });
+  closeWorkersModal();
+  buildTable();
+  showToast('✅ Работники обновлены!');
+}
+
+function closeWorkersModal() {
+  document.getElementById('workersModal').classList.add('hidden');
+}
+
+// ─── Toast ─────────────────────────────────────────────
+function showToast(msg, isError = false) {
+  const t = document.getElementById('toast');
+  t.innerHTML = msg;
+  t.className = 'toast show' + (isError ? ' error' : '');
+  setTimeout(() => t.className = 'toast', 3500);
+}
+
+// ─── INIT ──────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  loadSettings();
+  currentMonth = new Date().getMonth();
+  workers = loadWorkers();
+  monthData = loadMonthData(currentMonth);
+  buildMonthSelector();
+  buildTable();
+});
+
+// close modals on overlay click
+['workersModal','settingsModal'].forEach(id => {
+  document.getElementById(id).addEventListener('click', function(e) {
+    if (e.target === this) this.classList.add('hidden');
+  });
+});
+</script>
+</body>
+</html>
